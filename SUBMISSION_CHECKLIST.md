@@ -50,12 +50,12 @@ Depo: https://github.com/BahaBadem/pds-streamlit-0515240006
 
 Öğrenci, güncel projeyi asistanın GitHub'a göndermesini istedi. Terminaldeki ağ kısıtı nedeniyle mevcut uzak geçmiş korunarak GitHub web arayüzünden normal commitler oluşturuluyor. Ders formunu öğrenci gönderecek.
 
-- [ ] Proje dosyalarının tamamının doğru GitHub deposunda olduğunu doğrula.
-- [ ] `project_state.py`, `reporting.py`, `pipeline.py` ve `app.py` birlikte gönderildi.
-- [ ] `data/bank-additional-full.csv` uzak depoda gerçekten var.
-- [ ] `.streamlit/config.toml`, `requirements.txt`, `scripts/`, `tests/` ve README var.
-- [ ] `reports/evaluation.json` en son model koduyla üretilmiş.
-- [ ] Sanal ortam ve geçici klasörler kaynaklara eklenmedi.
+- [x] Proje dosyalarının tamamı doğru GitHub deposunda; 21 dosyanın Git blob kimlikleri yerel içerikle eşleşti.
+- [x] `project_state.py`, `reporting.py`, `pipeline.py` ve `app.py` birlikte gönderildi.
+- [x] `data/bank-additional-full.csv` uzak depoda var ve yerel dosyayla birebir aynı.
+- [x] `.streamlit/config.toml`, `requirements.txt`, `scripts/`, `tests/` ve README var.
+- [x] `reports/evaluation.json` en son model koduyla üretilmiş.
+- [x] Sanal ortam ve geçici klasörler kaynaklara eklenmedi.
 
 ## 3. Streamlit Community Cloud'a yayınla
 

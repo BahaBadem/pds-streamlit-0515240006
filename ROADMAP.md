@@ -19,7 +19,7 @@ The student subsequently authorized the assistant to publish the complete projec
 
 - [ ] Student reviews the code and can explain the pipeline, charts, split, metrics and duration exclusion.
 - [x] Create a public GitHub repository and insert its verified URL in README.
-- [ ] Verify the complete current project has been published to the repository.
+- [x] Verify the complete current project has been published to the repository (all 21 file contents match).
 - [ ] Deploy on Streamlit Community Cloud with Python 3.13 and insert the verified app URL.
 - [ ] Test the deployed URL anonymously and submit predictions.
 - [ ] Student submits the form by 18 December 2026, 23:59.
@@ -52,7 +52,7 @@ Second-pass evidence: `reports/evaluation.json` was generated from the original 
 
 Latest Git read-only status: local repository exists, but it has no commit and no origin configured. The user controls linking, committing and pushing. The local URL-named experiment directory was preserved and excluded by .gitignore.
 
-Publication update: the student created local commit 16af48b ("coding and local verification completed") and then explicitly asked the assistant to upload it. The local working tree was clean at that point. Theme configuration, original dataset/dictionary/provenance, scripts, tests and evaluation report have since been published through GitHub. Root application/documentation files and final remote verification are in progress. No force push or history rewrite is used.
+Publication update: the student created local commit 16af48b ("coding and local verification completed") and then explicitly asked the assistant to upload it. The local working tree was clean at that point. All 21 project files have been published through ordinary GitHub web commits, preserving remote history. GitHub's recursive tree at 9aa1436c4b8aefb4ab6b468d529fd20f3d55eb8d was compared with Git blob hashes of the local files: all 21 contents matched, including the full CSV, model code, configuration, tools, tests and report. Subsequent publication-checklist updates do not change the evaluated model. No force push or history rewrite is used. Streamlit Cloud deployment, anonymous access and form submission remain pending.
 
 ## Environment note
 
