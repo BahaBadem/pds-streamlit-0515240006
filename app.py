@@ -3,6 +3,8 @@
 Widget and caching references: https://docs.streamlit.io/develop/api-reference
 """
 
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -16,6 +18,8 @@ from pipeline import (
     CATEGORICAL_FEATURES, DESCRIPTIONS, FEATURES, LABELS, NUMERIC_FEATURES,
     SEED, SOURCE_URL, load_data, make_features, train_and_evaluate,
 )
+from reporting import evaluation_report
+from project_state import DATA_PATH, file_fingerprint, model_fingerprint
 
 st.set_page_config(page_title="Bank Campaign Explorer", page_icon="📊", layout="wide")
 COLORS = {"no": "#7C8A9C", "yes": "#B9364B"}
@@ -30,20 +34,24 @@ st.markdown("""
 h1 {letter-spacing: -.045em; font-weight: 750 !important;}
 h2, h3 {letter-spacing: -.025em;}
 [data-testid="stMetric"] {background: #F3EEEA; border-radius: 12px; padding: 16px;}
+[data-testid="stMetricValue"] {font-size: 1.65rem;}
 [data-testid="stSidebar"] {border-right: 1px solid #E4DDD5;}
+[data-testid="stSidebar"] [data-testid="stMetric"] {padding: 12px 10px;}
+[data-testid="stSidebar"] [data-testid="stMetricValue"] {font-size: 1.5rem;}
 .eyebrow {color: #B9364B; font-size: .78rem; font-weight: 700; letter-spacing: .14em;}
 </style>
 """, unsafe_allow_html=True)
 
 
 @st.cache_data
-def cached_data():
+def cached_data(dataset_version, model_version):
+    # Explicit keys keep validation/data fresh after CSV or pipeline edits.
     return load_data()
 
 
 @st.cache_resource
-def cached_results():
-    return train_and_evaluate(cached_data())
+def cached_results(dataset_version, model_version):
+    return train_and_evaluate(cached_data(dataset_version, model_version))
 
 
 def show_figure(fig):
@@ -59,9 +67,11 @@ def show_performance(metrics):
 
 
 try:
-    data = cached_data()
+    dataset_version = file_fingerprint(DATA_PATH)
+    model_version = model_fingerprint()
+    data = cached_data(dataset_version, model_version)
     with st.spinner("Preparing the training pipeline and test evaluation…"):
-        results = cached_results()
+        results = cached_results(dataset_version, model_version)
 except (FileNotFoundError, ValueError) as error:
     st.error(f"The dataset could not be loaded: {error}")
     st.info("Restore data/bank-additional-full.csv from the official UCI download.")
@@ -103,7 +113,7 @@ overview_metrics = st.columns(4)
 overview_metrics[0].metric("Campaign records", f"{len(data):,}")
 overview_metrics[1].metric("Model inputs", len(FEATURES))
 overview_metrics[2].metric("Historical subscription rate", f"{data.y.eq('yes').mean():.1%}")
-overview_metrics[3].metric("Prediction timing", "Before the call")
+overview_metrics[3].metric("Prediction timing", "Before call")
 st.caption("Historical Portuguese bank data, May 2008–November 2010. This classroom model is not validated for present-day banking campaigns.")
 st.divider()
 
@@ -344,6 +354,11 @@ with tabs[3]:
     )
     with st.expander("Inspect individual encoded-column importances"):
         st.dataframe(results["encoded_importance"], hide_index=True, width="stretch")
+    st.download_button(
+        "Download feature importance (CSV)",
+        ranking.to_csv(index=False).encode("utf-8"),
+        file_name="bank-campaign-feature-importance.csv", mime="text/csv", on_click="ignore",
+    )
 
 with tabs[4]:
     st.header("Train once. Evaluate on held-out records.")
@@ -374,6 +389,19 @@ with tabs[4]:
         f"The always-no baseline has 0% subscriber recall and 50% balanced accuracy; "
         f"the forest's balanced accuracy is {metrics['balanced_accuracy']:.1%}."
     )
+    st.subheader("Compare with the majority baseline")
+    metric_names = {
+        "accuracy": "Accuracy", "error_rate": "Error rate",
+        "recall_yes": "Subscriber recall", "precision_yes": "Subscriber precision",
+        "f1_yes": "Subscriber F1", "balanced_accuracy": "Balanced accuracy",
+    }
+    comparison = pd.DataFrame([
+        {"Metric": title, "Random Forest": metrics[key],
+         "Always-no baseline": results["baseline_metrics"][key]}
+        for key, title in metric_names.items()
+    ])
+    st.dataframe(comparison.style.format({"Random Forest": "{:.1%}", "Always-no baseline": "{:.1%}"}),
+                 hide_index=True, width="stretch")
     chart_col, report_col = st.columns([1, 1.2])
     with chart_col:
         fig, ax = plt.subplots(figsize=(4.7, 3.7))
@@ -385,6 +413,19 @@ with tabs[4]:
         st.subheader("Classification report")
         st.dataframe(results["report"].round(3), width="stretch")
         st.caption("Positive class: yes. Default probability decision threshold: 0.50. No threshold tuning is performed on the test set.")
+    tn, fp, fn, tp = (int(value) for value in results["confusion_matrix"].ravel())
+    st.write(
+        f"Out of {tp + fn:,} actual subscribers in the test set, the forest finds {tp:,} "
+        f"and misses {fn:,}. It also predicts 'yes' for {fp:,} clients who do not subscribe. "
+        "Missed subscribers represent lost opportunities; false positives represent calls "
+        "that may not convert. No cost estimate is made because campaign costs are not provided."
+    )
+    st.download_button(
+        "Download evaluation report (JSON)",
+        json.dumps(evaluation_report(results, data), indent=2, ensure_ascii=False, allow_nan=False),
+        file_name="bank-campaign-evaluation.json", mime="application/json", on_click="ignore",
+    )
+    st.caption("Includes the data checksum, fixed split, model settings, real test metrics, baseline, confusion matrix and training feature ranking. It contains no individual client records.")
     st.subheader("What this evaluation can and cannot tell us")
     st.write(
         "This is a random-split benchmark on historical records, not a forecast of future campaign "
@@ -446,6 +487,12 @@ with tabs[5]:
             st.caption("The probability is the forest's estimate and has not been calibrated. It is not a guarantee for this client.")
             with st.expander("Inputs used in this result"):
                 st.json(prediction["inputs"])
+            outside = [
+                LABELS[feature] for feature in NUMERIC_FEATURES
+                if not X_train[feature].min() <= prediction["inputs"][feature] <= X_train[feature].max()
+            ]
+            if outside:
+                st.warning("Outside the training range: " + ", ".join(outside) + ". This scenario is less well supported by the historical data.")
             st.caption("Changing form values takes effect after pressing Predict subscription again.")
         else:
             st.info("Complete the form and press Predict subscription.")

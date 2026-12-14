@@ -4,8 +4,6 @@ The ColumnTransformer/Pipeline pattern follows the official scikit-learn example
 https://scikit-learn.org/stable/auto_examples/compose/plot_column_transformer_mixed_types.html
 """
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -26,8 +24,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-ROOT = Path(__file__).resolve().parent
-DATA_PATH = ROOT / "data" / "bank-additional-full.csv"
+from project_state import DATA_PATH, ROOT, model_fingerprint
+
 SOURCE_URL = "https://archive.ics.uci.edu/dataset/222/bank+marketing"
 SEED = 42
 TARGET = "y"
@@ -127,6 +125,7 @@ def grouped_importances(model):
 
 
 def train_and_evaluate(data):
+    model_version = model_fingerprint()
     features = make_features(data)
     target = data[TARGET].map({"no": 0, "yes": 1})
     X_train, X_test, y_train, y_test = train_test_split(
@@ -138,6 +137,8 @@ def train_and_evaluate(data):
     positive_index = list(model.classes_).index(1)
     probabilities = model.predict_proba(X_test)[:, positive_index]
     baseline = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
+    baseline_predictions = baseline.predict(X_test)
+    baseline_probabilities = baseline.predict_proba(X_test)[:, list(baseline.classes_).index(1)]
     accuracy = accuracy_score(y_test, predictions)
     metrics = {
         "accuracy": accuracy,
@@ -147,7 +148,17 @@ def train_and_evaluate(data):
         "f1_yes": f1_score(y_test, predictions, zero_division=0),
         "balanced_accuracy": balanced_accuracy_score(y_test, predictions),
         "roc_auc": roc_auc_score(y_test, probabilities),
-        "baseline_accuracy": accuracy_score(y_test, baseline.predict(X_test)),
+        "baseline_accuracy": accuracy_score(y_test, baseline_predictions),
+    }
+    baseline_accuracy = accuracy_score(y_test, baseline_predictions)
+    baseline_metrics = {
+        "accuracy": baseline_accuracy,
+        "error_rate": 1 - baseline_accuracy,
+        "precision_yes": precision_score(y_test, baseline_predictions, zero_division=0),
+        "recall_yes": recall_score(y_test, baseline_predictions, zero_division=0),
+        "f1_yes": f1_score(y_test, baseline_predictions, zero_division=0),
+        "balanced_accuracy": balanced_accuracy_score(y_test, baseline_predictions),
+        "roc_auc": roc_auc_score(y_test, baseline_probabilities),
     }
     importance, encoded_importance = grouped_importances(model)
     report = classification_report(
@@ -158,9 +169,11 @@ def train_and_evaluate(data):
     report.pop("accuracy", None)
     return {
         "model": model,
+        "model_fingerprint": model_version,
         "X_train": X_train, "X_test": X_test,
         "y_train": y_train, "y_test": y_test,
         "metrics": metrics,
+        "baseline_metrics": baseline_metrics,
         "confusion_matrix": confusion_matrix(y_test, predictions, labels=[0, 1]),
         "report": pd.DataFrame(report).T,
         "importance": importance,

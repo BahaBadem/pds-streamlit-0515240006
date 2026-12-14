@@ -7,3 +7,5 @@ __pycache__/
 tmp/
 output/
 library-read-*/
+# Keep the local URL-named Git experiment out of the application repository.
+/https:/
